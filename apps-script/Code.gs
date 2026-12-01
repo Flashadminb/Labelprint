@@ -43,7 +43,8 @@ function readRows_(sh) {
   if (last < 2) return [];
   const width = Math.max(sh.getLastColumn(), HEADERS.length);
   return sh.getRange(2, 1, last - 1, width).getDisplayValues()
-    .map(r => ({
+    .map((r, i) => ({
+      _r: i + 2, // เลขแถวในชีต
       label: String(r[map.Label] || '').trim(),
       qty: String(r[map.Qty] || '').trim(),
       unit: String(r[map.Unit] || '').trim(),
@@ -62,6 +63,17 @@ function findRow_(sh, label) {
     if (String(vals[i][0]).trim() === label) return i + 2;
   }
   return -1;
+}
+
+// ใช้เลขแถวที่หน้าเว็บส่งมา ถ้า Label ในแถวนั้นยังตรงกับของเดิม (กันกรณีชีตถูกแก้ไปแล้ว)
+// ไม่งั้นค่อยหาจาก Label
+function resolveRow_(sh, rowNo, label) {
+  const n = Number(rowNo);
+  if (n >= 2 && n <= sh.getLastRow()) {
+    const map = colMap_(sh);
+    if (String(sh.getRange(n, map.Label + 1).getDisplayValue()).trim() === label) return n;
+  }
+  return findRow_(sh, label);
 }
 
 function writeRow_(sh, rowNo, rec) {
@@ -98,18 +110,16 @@ function doPost(e) {
 
     if (req.action === 'add') {
       if (!label) return json_({ ok: false, error: 'ต้องใส่ Label' });
-      if (findRow_(sh, label) > 0) return json_({ ok: false, error: 'มี Label "' + label + '" อยู่แล้ว' });
       const rowNo = sh.getLastRow() + 1;
       writeRow_(sh, rowNo, rec);
     } else if (req.action === 'update') {
       const orig = String(req.original || '').trim();
-      const rowNo = findRow_(sh, orig);
+      const rowNo = resolveRow_(sh, req.rowNo, orig);
       if (rowNo < 0) return json_({ ok: false, error: 'ไม่พบ Label "' + orig + '" ในชีต (อาจถูกแก้/ลบไปแล้ว)' });
       if (!label) return json_({ ok: false, error: 'ต้องใส่ Label' });
-      if (label !== orig && findRow_(sh, label) > 0) return json_({ ok: false, error: 'มี Label "' + label + '" อยู่แล้ว' });
       writeRow_(sh, rowNo, rec);
     } else if (req.action === 'delete') {
-      const rowNo = findRow_(sh, label);
+      const rowNo = resolveRow_(sh, req.rowNo, label);
       if (rowNo < 0) return json_({ ok: false, error: 'ไม่พบ Label "' + label + '" ในชีต' });
       sh.deleteRow(rowNo);
     } else if (req.action !== 'check') {
