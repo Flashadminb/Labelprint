@@ -15,7 +15,7 @@
  * (URL เดิมใช้ต่อได้)
  */
 
-const PIN = '1234';          // ← เปลี่ยนรหัสตรงนี้
+const PIN = 'Flash123';          // ← เปลี่ยนรหัสตรงนี้
 const SHEET_GID = 1419151150; // แท็บที่หน้าเว็บใช้
 const HEADERS = ['Label', 'Qty', 'Unit', 'Logo', 'From'];
 
